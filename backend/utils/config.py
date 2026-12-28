@@ -17,10 +17,10 @@ class Settings:
 
     _raw_max_tokens = os.getenv("MAX_OUTPUT_TOKENS", "")
     try:
-        parsed_tokens = int(_raw_max_tokens) if _raw_max_tokens else 800
-        MAX_OUTPUT_TOKENS = parsed_tokens if (1 <= parsed_tokens <= 800) else 800
+        parsed_tokens = int(_raw_max_tokens) if _raw_max_tokens else 4096
+        MAX_OUTPUT_TOKENS = parsed_tokens if (1 <= parsed_tokens <= 32768) else 4096
     except ValueError:
-        MAX_OUTPUT_TOKENS = 800
+        MAX_OUTPUT_TOKENS = 4096
 
     MONGO_URI = os.getenv("MONGO_URI")
 

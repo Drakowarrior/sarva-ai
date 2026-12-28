@@ -46,7 +46,7 @@ async def generate_ai_response(
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
 ) -> str:
     primary_model = settings.GROQ_MODEL or "openai/gpt-oss-20b"
-    max_output_tokens = settings.MAX_OUTPUT_TOKENS or 800
+    max_output_tokens = settings.MAX_OUTPUT_TOKENS or 4096
 
     # Model mapping dictionary to resolve request keys to active Groq endpoints
     model_mapping = {
