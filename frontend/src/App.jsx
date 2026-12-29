@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useRouteError, Link } from "react-router-dom";
 import Home from "./pages/Home/Home";
 const Chat = lazy(() => import("./pages/Chat/Chat"));

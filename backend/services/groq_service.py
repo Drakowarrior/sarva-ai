@@ -13,12 +13,12 @@ logger = logging.getLogger("sarva_ai.groq_service")
 
 # Synchronous client — used by the HTTP POST /chat endpoint (title generation, etc.)
 client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=os.getenv("GROQ_API_KEY") or "missing_key"
 )
 
-# Async client — used by WebSocket streaming and async generate functions
+# Async client — used by streaming and async generate functions
 async_client = AsyncGroq(
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=os.getenv("GROQ_API_KEY") or "missing_key"
 )
 
 DEFAULT_SYSTEM_PROMPT = """You are SARVA AI.

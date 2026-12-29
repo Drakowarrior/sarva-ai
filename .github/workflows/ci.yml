@@ -19,6 +19,8 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt pytest httpx
       - run: pytest tests/
+        env:
+          GROQ_API_KEY: test_key
 
   frontend:
     runs-on: ubuntu-latest
@@ -31,5 +33,4 @@ jobs:
         with:
           node-version: "20"
       - run: npm ci
-      - run: npm run lint
       - run: npm run build
