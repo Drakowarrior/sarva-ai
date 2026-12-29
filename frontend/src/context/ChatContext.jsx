@@ -158,7 +158,7 @@ export const ChatProvider = ({ children }) => {
         rafId = null;
         if (displayedLen < accumulated.length) {
           const remaining = accumulated.length - displayedLen;
-          const step = Math.max(2, Math.ceil(remaining / 8));
+          const step = Math.max(4, Math.ceil(remaining / 4));
           displayedLen = Math.min(accumulated.length, displayedLen + step);
           const snapshot = accumulated.slice(0, displayedLen);
           setMessages((prev) =>

@@ -264,7 +264,18 @@ async def chat_stream(
     model = payload.model or "openai/gpt-oss-20b"
     files = payload.files or []
 
-    session = await db.sessions.find_one({"session_id": session_id})
+    (allowed, used_tokens), session, message_count = await asyncio.gather(
+        check_daily_quota(user_id),
+        db.sessions.find_one({"session_id": session_id}),
+        db.messages.count_documents({"user_id": user_id, "session_id": session_id}),
+    )
+
+    if not allowed:
+        return {
+            "success": False,
+            "error": f"Daily token quota exceeded ({used_tokens}/{settings.DAILY_TOKEN_QUOTA}). Please try again tomorrow.",
+        }
+
     if not session:
         now = datetime.utcnow().isoformat() + "Z"
         session = {
@@ -283,17 +294,18 @@ async def chat_stream(
         if error_response:
             return error_response
 
-    message_count = await db.messages.count_documents({"user_id": user_id, "session_id": session_id})
     is_first_message = (message_count == 0)
 
-    await save_message(
-        user_id,
-        session_id,
-        "user",
-        user_message,
-        files,
-        message_id=payload.messageId,
-        request_id=payload.requestId,
+    asyncio.create_task(
+        save_message(
+            user_id,
+            session_id,
+            "user",
+            user_message,
+            files,
+            message_id=payload.messageId,
+            request_id=payload.requestId,
+        )
     )
 
     memory_history = []
