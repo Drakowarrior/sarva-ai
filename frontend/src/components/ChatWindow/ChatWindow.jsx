@@ -199,8 +199,8 @@ function ChatWindow() {
           onClick={() => scrollToBottom(true)}
           style={{
             position: "fixed",
-            bottom: "136px",
-            left: "50%",
+            bottom: "160px",
+            left: "calc(50% + 130px)",
             transform: "translateX(-50%)",
             zIndex: 99,
             background: "var(--bg-secondary)",
