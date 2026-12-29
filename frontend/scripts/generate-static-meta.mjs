@@ -226,6 +226,12 @@ async function main() {
     }
   }
 
+  writeFileSync(
+    join(DIST_DIR, "version.json"),
+    JSON.stringify({ version: String(Date.now()) }),
+    "utf-8"
+  );
+
   console.log(`\n   Done: ${success} succeeded, ${errors} failed.\n`);
 
   if (errors > 0) {
