@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { FiSend, FiX, FiFileText, FiImage } from "react-icons/fi";
+import { FiSend, FiX, FiFileText, FiImage, FiMic, FiSquare } from "react-icons/fi";
+import api from "../../services/api";
 import { useChat } from "../../context/ChatContext";
 import { useSession } from "../../context/SessionContext";
 import FileUploader from "../FileUploader/FileUploader";
@@ -104,16 +105,49 @@ function ChatInput() {
         <div className="chat-input-actions">
           <div className="chat-input-btn-group">
             <FileUploader />
+            <button
+              type="button"
+              className={`mic-btn ${isRecording ? "recording" : ""}`}
+              onClick={toggleRecording}
+              disabled={loading}
+              title={isRecording ? "Stop recording" : "Voice input (Whisper)"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "34px",
+                height: "34px",
+                borderRadius: "8px",
+                border: "1px solid var(--border)",
+                background: isRecording ? "rgba(239, 68, 68, 0.15)" : "transparent",
+                color: isRecording ? "#ef4444" : "var(--text-secondary)",
+                cursor: "pointer",
+              }}
+            >
+              <FiMic size={16} />
+            </button>
           </div>
 
-          <button
-            type="submit"
-            className="send-btn"
-            disabled={(!text.trim() && !attachedFiles.length) || loading}
-          >
-            {loading ? <FiSend className="spin" /> : <FiSend />} 
-            <span>{loading ? "Generating..." : "Send"}</span>
-          </button>
+          {loading ? (
+            <button
+              type="button"
+              className="send-btn"
+              onClick={stopGenerating}
+              title="Stop generating (Esc)"
+            >
+              <FiSquare size={14} />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="send-btn"
+              disabled={!text.trim() && !attachedFiles.length}
+            >
+              <FiSend />
+              <span>Send</span>
+            </button>
+          )}
         </div>
       </form>
     </div>
