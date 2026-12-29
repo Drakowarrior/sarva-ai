@@ -56,7 +56,14 @@ export const ChatProvider = ({ children }) => {
   // REST Streaming placeholder states (for backward compatibility)
   const connectionStatus = "Connected";
   const isGenerating = loading;
-  const stopGenerating = () => {};
+  const abortControllerRef = useRef(null);
+  const stopGenerating = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setLoading(false);
+  };
 
   const sendChatMessage = async (sessionId, text, filesOverride = null, messagesOverride = null) => {
     if (!text.trim() && !(filesOverride || attachedFiles).length) return;
@@ -98,39 +105,107 @@ export const ChatProvider = ({ children }) => {
       }))
     ];
 
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+    const streamingMsgId = `assistant_stream_${Date.now()}`;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        message_id: streamingMsgId,
+        role: "assistant",
+        message: "",
+        content: "",
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+
     try {
-      const response = await api.post("/chat", {
-        messages: [...apiMessages, { role: "user", content: processedText }],
-        sessionId: sessionId,
-        userId: userId,
-        model: selectedModel,
-        files: filesToSend,
-        messageId: userMessageId
+      const token = localStorage.getItem("sarvaai_token");
+      const baseUrl = (api.defaults.baseURL || "").replace(/\/$/, "");
+      const response = await fetch(`${baseUrl}/chat/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(userId ? { "X-User-Id": userId } : {}),
+        },
+        body: JSON.stringify({
+          messages: [...apiMessages, { role: "user", content: processedText }],
+          sessionId: sessionId,
+          userId: userId,
+          model: selectedModel,
+          files: filesToSend,
+          messageId: userMessageId,
+        }),
+        signal: abortController.signal,
       });
 
-      setMessages((prev) => [
-        ...prev,
-        response.data.message || {
-          role: "assistant",
-          message: response.data.response,
-          content: response.data.response,
-          timestamp: new Date().toISOString()
+      if (!response.ok || !response.body) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accumulated = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "chunk" && event.content) {
+              accumulated += event.content;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.message_id === streamingMsgId
+                    ? { ...m, message: accumulated, content: accumulated }
+                    : m
+                )
+              );
+            } else if (event.type === "done" && event.message) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.message_id === streamingMsgId ? event.message : m
+                )
+              );
+            }
+          } catch {
+            // ignore malformed SSE line
+          }
         }
-      ]);
+      }
+
       setLoading(false);
+      abortControllerRef.current = null;
       await refreshSessionsList();
     } catch (error) {
+      if (error.name === "AbortError") {
+        setLoading(false);
+        abortControllerRef.current = null;
+        return;
+      }
       console.error("[HTTP] Send chat message error:", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          message: `Error: ${error?.response?.data?.detail || error.message || "Failed to get AI response."}`,
-          content: `Error: ${error?.response?.data?.detail || error.message || "Failed to get AI response."}`,
-          timestamp: new Date().toISOString()
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.message_id === streamingMsgId
+            ? {
+                ...m,
+                message: `Error: ${error?.response?.data?.detail || error.message || "Failed to get AI response."}`,
+                content: `Error: ${error?.response?.data?.detail || error.message || "Failed to get AI response."}`,
+              }
+            : m
+        )
+      );
       setLoading(false);
+      abortControllerRef.current = null;
     }
   };
 

@@ -30,7 +30,7 @@ async def get_user_id(
                 status_code=401,
                 detail="Invalid token. Please sign in again."
             )
-    elif x_user_id:
+    elif x_user_id and not settings.IS_PROD:
         user_id = x_user_id
 
     if not user_id:

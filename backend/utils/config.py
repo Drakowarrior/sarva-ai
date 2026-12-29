@@ -26,10 +26,15 @@ class Settings:
 
     DATABASE_NAME = os.getenv("DATABASE_NAME")
 
-    SECRET_KEY = os.getenv("SECRET_KEY", "super_secret_fallback_key")
-
     ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
     IS_PROD = ENVIRONMENT in ("production", "prod") or bool(os.getenv("RENDER")) or bool(os.getenv("RENDER_SERVICE_ID")) or bool(os.getenv("VERCEL"))
+
+    _raw_secret = os.getenv("SECRET_KEY", "").strip()
+    if IS_PROD and (not _raw_secret or _raw_secret == "super_secret_fallback_key"):
+        raise RuntimeError("SECRET_KEY must be set to a secure value in production.")
+    SECRET_KEY = _raw_secret or "super_secret_fallback_key"
+
+    REDIS_URL = os.getenv("REDIS_URL", "").strip()
     INCLUDE_DEMO_TOKEN = os.getenv("INCLUDE_DEMO_TOKEN", "false" if IS_PROD else "true").lower() == "true"
 
     RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")

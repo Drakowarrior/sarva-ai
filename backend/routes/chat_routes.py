@@ -1,10 +1,13 @@
 import re
+import json
 import jwt
+import logging
 from uuid import uuid4
 from datetime import datetime
 import asyncio
 import time
-from fastapi import APIRouter, Depends, BackgroundTasks
+from fastapi import APIRouter, Depends, BackgroundTasks, Request
+from fastapi.responses import StreamingResponse
 
 from schemas.message_schema import MessageCreate
 from middleware.auth import get_user_id, verify_session_ownership
@@ -13,8 +16,11 @@ from utils.config import settings
 
 from services.groq_service import (
     generate_ai_response,
-    client as groq_client
+    stream_ai_response,
+    async_client as async_groq_client
 )
+
+logger = logging.getLogger("sarva_ai.chat_routes")
 
 from services.message_service import (
     save_message,
@@ -81,7 +87,7 @@ async def generate_and_save_session_title(user_id: str, session_id: str, first_m
                 {"$set": {"title": title}}
             )
     except Exception as e:
-        print(f"Background title generation error: {e}")
+        logger.warning("Background title generation error: %s", e)
 
 @router.post("/chat")
 async def chat(
@@ -220,4 +226,105 @@ async def chat(
         "message": assistant_msg,
         "title": generated_title
     }
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    payload: MessageCreate,
+    request: Request,
+):
+    """Stream AI response chunks via Server-Sent Events (SSE) with disconnect cancellation."""
+    session_id = payload.sessionId
+    user_id = payload.userId
+
+    if not payload.messages:
+        return {"success": False, "error": "No messages in payload"}
+
+    user_message = payload.messages[-1].content
+    model = payload.model or "openai/gpt-oss-20b"
+    files = payload.files or []
+
+    session = await db.sessions.find_one({"session_id": session_id})
+    if not session:
+        now = datetime.utcnow().isoformat() + "Z"
+        session = {
+            "user_id": user_id,
+            "session_id": session_id,
+            "title": "New Chat",
+            "pinned": False,
+            "favorite": False,
+            "last_message": "",
+            "created_at": now,
+            "updated_at": now,
+        }
+        await db.sessions.insert_one(session)
+    else:
+        error_response = await verify_session_ownership(session_id, user_id)
+        if error_response:
+            return error_response
+
+    message_count = await db.messages.count_documents({"user_id": user_id, "session_id": session_id})
+    is_first_message = (message_count == 0)
+
+    await save_message(
+        user_id,
+        session_id,
+        "user",
+        user_message,
+        files,
+        message_id=payload.messageId,
+        request_id=payload.requestId,
+    )
+
+    memory_history = []
+    for i, msg in enumerate(payload.messages):
+        msg_files = files if i == len(payload.messages) - 1 else []
+        memory_history.append({"role": msg.role, "content": msg.content, "files": msg_files})
+    memory_history = memory_history[-20:]
+
+    async def event_generator():
+        chunks = []
+        aborted = False
+        greeting_response = check_smart_greeting(user_message)
+
+        if greeting_response:
+            chunks.append(greeting_response)
+            yield f"data: {json.dumps({'type': 'chunk', 'content': greeting_response})}\n\n"
+        else:
+            async for delta in stream_ai_response(messages_history=memory_history, model=model):
+                if await request.is_disconnected():
+                    aborted = True
+                    break
+                chunks.append(delta)
+                yield f"data: {json.dumps({'type': 'chunk', 'content': delta})}\n\n"
+
+        full_response = "".join(chunks)
+        if full_response:
+            assistant_msg = await save_message(
+                user_id,
+                session_id,
+                "assistant",
+                full_response,
+                message_id=f"assistant_msg_{uuid4().hex[:12]}",
+                request_id=payload.requestId,
+            )
+        else:
+            assistant_msg = None
+
+        generated_title = None
+        if is_first_message and not aborted:
+            generated_title = await generate_and_save_session_title(user_id, session_id, user_message)
+
+        if not aborted:
+            yield f"data: {json.dumps({'type': 'done', 'session_id': session_id, 'message': assistant_msg, 'title': generated_title})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
