@@ -2399,3 +2399,31 @@ body.modal-open {
 
   .code-copy-btn { display: none !important; }
 }
+
+/* Magnifying scrollbar on hover for chat window */
+.chat-window::-webkit-scrollbar {
+  width: 6px;
+  transition: width 0.2s ease;
+}
+
+.chat-window:hover::-webkit-scrollbar {
+  width: 11px;
+}
+
+.chat-window::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-window::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background 0.2s ease, border-width 0.2s ease;
+}
+
+.chat-window::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.75);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}

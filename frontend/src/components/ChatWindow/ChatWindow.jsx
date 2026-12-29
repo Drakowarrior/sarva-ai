@@ -198,15 +198,16 @@ function ChatWindow() {
           className="scroll-to-bottom-btn glass"
           onClick={() => scrollToBottom(true)}
           style={{
-            position: "absolute",
-            bottom: "24px",
-            right: "24px",
+            position: "fixed",
+            bottom: "136px",
+            left: "50%",
+            transform: "translateX(-50%)",
             zIndex: 99,
             background: "var(--bg-secondary)",
             border: "1px solid var(--border)",
             borderRadius: "50%",
-            width: "40px",
-            height: "40px",
+            width: "38px",
+            height: "38px",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -215,7 +216,7 @@ function ChatWindow() {
             color: "var(--text-primary)",
             transition: "all 0.2s ease"
           }}
-          title="Scroll to bottom"
+          title="Scroll to latest message"
         >
           <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none">
             <line x1="12" y1="5" x2="12" y2="19"></line>
