@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiSettings, FiCpu, FiSearch, FiX, FiShare2, FiDownload, FiBriefcase } from "react-icons/fi";
+import { FiMenu, FiSidebar, FiSettings, FiCpu, FiSearch, FiX, FiShare2, FiDownload, FiBriefcase } from "react-icons/fi";
 import { useSession } from "../../context/SessionContext";
 import { useChat } from "../../context/ChatContext";
 import { useAuth } from "../../context/AuthContext";
@@ -17,7 +17,7 @@ const MODEL_LABELS = {
   "gemma2-9b-it": "Gemma 2 (9B)"
 };
 
-function Navbar({ onToggleSidebar, onOpenSettings, onOpenShare }) {
+function Navbar({ onToggleSidebar, onToggleDesktopSidebar, sidebarCollapsed, onOpenSettings, onOpenShare }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { currentSession, sessions } = useSession();
@@ -46,6 +46,16 @@ function Navbar({ onToggleSidebar, onOpenSettings, onOpenShare }) {
   return (
     <nav className="navbar">
       <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: 0 }}>
+        {onToggleDesktopSidebar && (
+          <button
+            className="desktop-sidebar-toggle-btn"
+            onClick={onToggleDesktopSidebar}
+            title={sidebarCollapsed ? "Show sidebar (⌘⇧S)" : "Hide sidebar (⌘⇧S)"}
+            aria-label="Toggle sidebar"
+          >
+            <FiSidebar size={18} />
+          </button>
+        )}
         <button
           className="menu-toggle-btn"
           onClick={onToggleSidebar}

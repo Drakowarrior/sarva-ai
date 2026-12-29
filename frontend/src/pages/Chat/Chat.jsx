@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "../../components/Navbar/Navbar";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import ChatWindow from "../../components/ChatWindow/ChatWindow";
@@ -16,7 +16,19 @@ function Chat() {
   });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareSessionId, setShareSessionId] = useState(null);
 
@@ -45,7 +57,7 @@ function Chat() {
   };
 
   return (
-    <div className="chat-layout">
+    <div className={`chat-layout ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -63,6 +75,8 @@ function Chat() {
         <h1 className="sr-only">SARVA AI Chat Interface</h1>
         <Navbar
           onToggleSidebar={toggleSidebar}
+          onToggleDesktopSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          sidebarCollapsed={sidebarCollapsed}
           onOpenSettings={openSettings}
           onOpenShare={() => handleOpenShare(currentSession)}
         />

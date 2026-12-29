@@ -2427,3 +2427,61 @@ body.modal-open {
   border: 1px solid transparent;
   background-clip: content-box;
 }
+
+/* Desktop Sidebar Toggle & Wider Chat Layout */
+.desktop-sidebar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.desktop-sidebar-toggle-btn:hover {
+  background: var(--bg-hover, rgba(99, 102, 241, 0.08));
+  border-color: var(--accent, #6366f1);
+}
+
+@media (max-width: 768px) {
+  .desktop-sidebar-toggle-btn {
+    display: none;
+  }
+}
+
+.chat-layout .sidebar {
+  transition: width 0.22s ease, min-width 0.22s ease, padding 0.22s ease, opacity 0.2s ease;
+}
+
+.chat-layout.sidebar-collapsed .sidebar {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border-right: none !important;
+  overflow: hidden !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chat-layout.sidebar-collapsed .scroll-to-bottom-btn {
+  left: 50% !important;
+}
+
+/* Use more horizontal space in chat window on desktop */
+@media (min-width: 1024px) {
+  .chat-window {
+    padding-left: clamp(24px, 5vw, 72px);
+    padding-right: clamp(24px, 5vw, 72px);
+  }
+  .chat-window .message-wrapper,
+  .chat-input-container {
+    max-width: 960px;
+  }
+}
