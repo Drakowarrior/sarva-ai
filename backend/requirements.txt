@@ -31,3 +31,6 @@ typing-inspection==0.4.2
 typing_extensions==4.15.0
 uvicorn==0.49.0
 websockets==16.1
+redis>=5.0.0
+pytest>=8.0.0
+fastmcp>=2.0.0

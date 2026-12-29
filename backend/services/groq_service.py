@@ -1,7 +1,9 @@
 import os
 import re
+import math
 import base64
 import logging
+from collections import Counter
 from groq import Groq, AsyncGroq
 from dotenv import load_dotenv
 
@@ -51,7 +53,7 @@ def _retrieve_relevant_chunks(
     chunk_size: int = 1200,
     overlap: int = 150,
 ) -> str:
-    """Split extracted document text into overlapping chunks and return the top-k most relevant to query."""
+    """Split extracted document text into overlapping chunks and rank via TF-IDF cosine similarity."""
     if not text or len(text) <= chunk_size * 2:
         return text
 
@@ -62,15 +64,35 @@ def _retrieve_relevant_chunks(
         chunks.append(text[start : start + chunk_size])
         start += step
 
-    query_terms = set(re.findall(r"\w{3,}", (query or "").lower()))
-    if not query_terms:
+    query_tokens = re.findall(r"\w{3,}", (query or "").lower())
+    if not query_tokens:
         return "\n...\n".join(chunks[:top_k])
 
+    chunk_tokens_list = [re.findall(r"\w{3,}", c.lower()) for c in chunks]
+    num_docs = len(chunks)
+    doc_freq = Counter()
+    for tokens in chunk_tokens_list:
+        for term in set(tokens):
+            doc_freq[term] += 1
+
+    def _tfidf_vec(tokens: list[str]) -> dict[str, float]:
+        tf = Counter(tokens)
+        total = max(1, len(tokens))
+        return {
+            term: (count / total) * (math.log((num_docs + 1) / (doc_freq.get(term, 0) + 1)) + 1.0)
+            for term, count in tf.items()
+        }
+
+    q_vec = _tfidf_vec(query_tokens)
+    q_norm = math.sqrt(sum(v * v for v in q_vec.values())) or 1.0
+
     scored = []
-    for idx, chunk in enumerate(chunks):
-        chunk_lower = chunk.lower()
-        score = sum(chunk_lower.count(term) for term in query_terms)
-        scored.append((score, idx, chunk))
+    for idx, tokens in enumerate(chunk_tokens_list):
+        c_vec = _tfidf_vec(tokens)
+        c_norm = math.sqrt(sum(v * v for v in c_vec.values())) or 1.0
+        dot = sum(q_vec[t] * c_vec[t] for t in q_vec if t in c_vec)
+        score = dot / (q_norm * c_norm)
+        scored.append((score, idx, chunks[idx]))
 
     scored.sort(key=lambda item: (-item[0], item[1]))
     selected = sorted(scored[:top_k], key=lambda item: item[1])

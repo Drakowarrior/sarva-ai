@@ -6,7 +6,7 @@ from uuid import uuid4
 from datetime import datetime
 import asyncio
 import time
-from fastapi import APIRouter, Depends, BackgroundTasks, Request
+from fastapi import APIRouter, Depends, BackgroundTasks, Request, UploadFile, File
 from fastapi.responses import StreamingResponse
 
 from schemas.message_schema import MessageCreate
@@ -25,6 +25,11 @@ logger = logging.getLogger("sarva_ai.chat_routes")
 from services.message_service import (
     save_message,
     get_messages
+)
+from services.quota_service import (
+    check_daily_quota,
+    record_token_usage,
+    estimate_tokens,
 )
 
 router = APIRouter(
@@ -99,6 +104,13 @@ async def chat(
     
     if not payload.messages:
         return {"success": False, "error": "No messages in payload"}
+
+    allowed, used_tokens = await check_daily_quota(user_id)
+    if not allowed:
+        return {
+            "success": False,
+            "error": f"Daily token quota exceeded ({used_tokens}/{settings.DAILY_TOKEN_QUOTA}). Please try again tomorrow.",
+        }
         
     user_message = payload.messages[-1].content
     model = payload.model or "openai/gpt-oss-20b"
@@ -208,6 +220,7 @@ async def chat(
         message_id=f"assistant_msg_{uuid4().hex[:12]}",
         request_id=payload.requestId
     )
+    await record_token_usage(user_id, estimate_tokens(user_message) + estimate_tokens(ai_response))
 
     # 3. AI Generated Chat Title
     # Generate title synchronously if it's the first conversation turn
@@ -239,6 +252,13 @@ async def chat_stream(
 
     if not payload.messages:
         return {"success": False, "error": "No messages in payload"}
+
+    allowed, used_tokens = await check_daily_quota(user_id)
+    if not allowed:
+        return {
+            "success": False,
+            "error": f"Daily token quota exceeded ({used_tokens}/{settings.DAILY_TOKEN_QUOTA}). Please try again tomorrow.",
+        }
 
     user_message = payload.messages[-1].content
     model = payload.model or "openai/gpt-oss-20b"
@@ -308,6 +328,7 @@ async def chat_stream(
                 message_id=f"assistant_msg_{uuid4().hex[:12]}",
                 request_id=payload.requestId,
             )
+            await record_token_usage(user_id, estimate_tokens(user_message) + estimate_tokens(full_response))
         else:
             assistant_msg = None
 
@@ -327,4 +348,35 @@ async def chat_stream(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get("/quota")
+async def get_user_quota(user_id: str = Depends(get_user_id)):
+    """Return the user's daily token usage and remaining quota."""
+    allowed, used = await check_daily_quota(user_id)
+    return {
+        "success": True,
+        "used": used,
+        "limit": settings.DAILY_TOKEN_QUOTA,
+        "remaining": max(0, settings.DAILY_TOKEN_QUOTA - used),
+        "allowed": allowed,
+    }
+
+
+@router.post("/transcribe")
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    user_id: str = Depends(get_user_id),
+):
+    """Transcribe uploaded audio using Groq Whisper (whisper-large-v3)."""
+    try:
+        audio_bytes = await file.read()
+        transcription = await async_groq_client.audio.transcriptions.create(
+            file=(file.filename or "audio.webm", audio_bytes),
+            model="whisper-large-v3",
+        )
+        return {"success": True, "text": transcription.text}
+    except Exception as e:
+        logger.error("Audio transcription failed: %s", e)
+        return {"success": False, "error": "Failed to transcribe audio."}
 

@@ -1,8 +1,9 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useRouteError, Link } from "react-router-dom";
 import Home from "./pages/Home/Home";
-import Chat from "./pages/Chat/Chat";
+const Chat = lazy(() => import("./pages/Chat/Chat"));
 import Auth from "./pages/Auth/Auth";
-import OrgDashboard from "./pages/OrgDashboard/OrgDashboard";
+const OrgDashboard = lazy(() => import("./pages/OrgDashboard/OrgDashboard"));
 import PendingApproval from "./pages/PendingApproval/PendingApproval";
 import NotFound from "./pages/NotFound/NotFound";
 import About from "./pages/SeoPages/About";

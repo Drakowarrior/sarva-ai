@@ -128,6 +128,12 @@ app.include_router(share_router)
 app.include_router(org_router)
 app.include_router(demo_router)
 
+try:
+    from mcp_server import mcp as sarva_mcp
+    app.mount("/mcp", sarva_mcp.http_app())
+except ImportError:
+    logger.info("fastmcp not installed; /mcp endpoint disabled.")
+
 
 @app.on_event("startup")
 async def startup_event():

@@ -35,6 +35,7 @@ class Settings:
     SECRET_KEY = _raw_secret or "super_secret_fallback_key"
 
     REDIS_URL = os.getenv("REDIS_URL", "").strip()
+    DAILY_TOKEN_QUOTA = int(os.getenv("DAILY_TOKEN_QUOTA", "100000"))
     INCLUDE_DEMO_TOKEN = os.getenv("INCLUDE_DEMO_TOKEN", "false" if IS_PROD else "true").lower() == "true"
 
     RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
