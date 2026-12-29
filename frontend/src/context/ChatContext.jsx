@@ -149,6 +149,40 @@ export const ChatProvider = ({ children }) => {
       const decoder = new TextDecoder();
       let buffer = "";
       let accumulated = "";
+      let displayedLen = 0;
+      let streamDone = false;
+      let finalMessage = null;
+      let rafId = null;
+
+      const tickTypewriter = () => {
+        rafId = null;
+        if (displayedLen < accumulated.length) {
+          const remaining = accumulated.length - displayedLen;
+          const step = Math.max(2, Math.ceil(remaining / 8));
+          displayedLen = Math.min(accumulated.length, displayedLen + step);
+          const snapshot = accumulated.slice(0, displayedLen);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.message_id === streamingMsgId
+                ? { ...m, message: snapshot, content: snapshot }
+                : m
+            )
+          );
+          rafId = requestAnimationFrame(tickTypewriter);
+        } else if (streamDone && finalMessage) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.message_id === streamingMsgId ? finalMessage : m
+            )
+          );
+        }
+      };
+
+      const scheduleFlush = () => {
+        if (rafId === null) {
+          rafId = requestAnimationFrame(tickTypewriter);
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
@@ -163,25 +197,20 @@ export const ChatProvider = ({ children }) => {
             const event = JSON.parse(line.slice(6));
             if (event.type === "chunk" && event.content) {
               accumulated += event.content;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.message_id === streamingMsgId
-                    ? { ...m, message: accumulated, content: accumulated }
-                    : m
-                )
-              );
+              scheduleFlush();
             } else if (event.type === "done" && event.message) {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.message_id === streamingMsgId ? event.message : m
-                )
-              );
+              finalMessage = event.message;
+              streamDone = true;
+              scheduleFlush();
             }
           } catch {
             // ignore malformed SSE line
           }
         }
       }
+
+      streamDone = true;
+      scheduleFlush();
 
       setLoading(false);
       abortControllerRef.current = null;
