@@ -13,8 +13,49 @@ function ChatInput() {
     sendChatMessage,
     attachedFiles,
     setAttachedFiles,
-    loading
+    loading,
+    stopGenerating
   } = useChat();
+
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef(null);
+
+  const toggleRecording = async () => {
+    if (isRecording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, { type: "audio/webm" });
+        const formData = new FormData();
+        formData.append("file", blob, "voice.webm");
+        try {
+          const res = await api.post("/transcribe", formData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          if (res.data?.success && res.data?.text) {
+            setText((prev) => (prev ? `${prev} ${res.data.text}` : res.data.text));
+          }
+        } catch {
+          // ignore transcription failure
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      setIsRecording(false);
+    }
+  };
 
   const {
     currentSession,
