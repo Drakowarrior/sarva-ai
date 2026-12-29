@@ -2485,3 +2485,31 @@ body.modal-open {
     max-width: 960px;
   }
 }
+
+/* Draggable Sidebar Resizer */
+@media (min-width: 769px) {
+  .chat-layout:not(.sidebar-collapsed) .sidebar {
+    width: var(--sidebar-width, 260px);
+    min-width: var(--sidebar-width, 260px);
+  }
+}
+
+.sidebar-resizer {
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer:active {
+  background: rgba(99, 102, 241, 0.45);
+}
+
+@media (max-width: 768px) {
+  .sidebar-resizer {
+    display: none;
+  }
+}

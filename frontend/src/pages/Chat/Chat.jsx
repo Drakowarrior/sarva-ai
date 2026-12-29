@@ -17,7 +17,30 @@ function Chat() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = parseInt(localStorage.getItem("sarvaai_sidebar_width") || "260", 10);
+    return Number.isFinite(saved) ? Math.min(420, Math.max(220, saved)) : 260;
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const startResizing = (e) => {
+    e.preventDefault();
+    const onMouseMove = (moveEvent) => {
+      const nextWidth = Math.min(420, Math.max(220, moveEvent.clientX));
+      setSidebarWidth(nextWidth);
+      localStorage.setItem("sarvaai_sidebar_width", String(nextWidth));
+    };
+    const onMouseUp = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -57,13 +80,28 @@ function Chat() {
   };
 
   return (
-    <div className={`chat-layout ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div
+      className={`chat-layout ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
+      style={!sidebarCollapsed ? { "--sidebar-width": `${sidebarWidth}px` } : undefined}
+    >
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onOpenSettings={openSettings}
         onOpenShare={handleOpenShare}
       />
+
+      {!sidebarCollapsed && (
+        <div
+          className="sidebar-resizer"
+          onMouseDown={startResizing}
+          onDoubleClick={() => {
+            setSidebarWidth(260);
+            localStorage.setItem("sarvaai_sidebar_width", "260");
+          }}
+          title="Drag to resize sidebar (double-click to reset)"
+        />
+      )}
 
       {/* Mobile sidebar backdrop */}
       <div
